@@ -1,0 +1,8 @@
+# Files whose bytes are covered by a SHA-256 anchor must not be rewritten on
+# checkout: a CRLF conversion would silently invalidate the spec and log digests.
+specs/** -text
+evidence/** -text
+# Gate scripts are executed by bash and folded into the spec anchor.
+scripts/** -text
+
+*.exe binary

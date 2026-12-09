@@ -1,0 +1,1356 @@
+{
+  "schema": 1,
+  "name": "connectnats-go",
+  "module_dir": "../../connectnats-go",
+  "runner": {
+    "kind": "wsl",
+    "distro": "Ubuntu",
+    "env": {
+      "CGO_ENABLED": "1",
+      "GOMODCACHE": "${GOMODCACHE}"
+    }
+  },
+  "probes": [
+    {
+      "name": "go",
+      "command": "go version"
+    },
+    {
+      "name": "golangci-lint",
+      "command": "golangci-lint --version"
+    },
+    {
+      "name": "govulncheck",
+      "command": "govulncheck -version"
+    },
+    {
+      "name": "git",
+      "command": "git --version"
+    }
+  ],
+  "gates": [
+    {
+      "id": "format",
+      "claim": "C1",
+      "command": "gofmt -l .",
+      "timeout_seconds": 120,
+      "expect": {
+        "exit_code": 0,
+        "stdout_empty": true,
+        "output_excludes": [
+          "no tests to run",
+          "no test files",
+          "no fuzz tests to fuzz"
+        ]
+      }
+    },
+    {
+      "id": "vet",
+      "claim": "C1",
+      "command": "go vet ./...",
+      "timeout_seconds": 600,
+      "expect": {
+        "exit_code": 0
+      }
+    },
+    {
+      "id": "lint",
+      "claim": "C1",
+      "command": "golangci-lint run ./...",
+      "timeout_seconds": 900,
+      "expect": {
+        "exit_code": 0,
+        "output_contains": "0 issues."
+      }
+    },
+    {
+      "id": "test-race",
+      "claim": "C2",
+      "command": "go test -race -count=1 -timeout=20m ./...",
+      "timeout_seconds": 1500,
+      "expect": {
+        "exit_code": 0
+      }
+    },
+    {
+      "id": "termination",
+      "claim": "C3",
+      "command": "go test -race -count=1 -run '^(TestShutdownKeepsPeerCanceledOutcome|TestShutdownKeepsEstablishedStreamReason|TestShutdownKeepsFirstUnaryStatus|TestTerminationMatrix)$' .",
+      "timeout_seconds": 600,
+      "expect": {
+        "exit_code": 0,
+        "output_excludes": [
+          "no tests to run",
+          "no test files",
+          "no fuzz tests to fuzz"
+        ]
+      }
+    },
+    {
+      "id": "protocol",
+      "claim": "C4",
+      "command": "go test -race -count=1 -run '^(TestValidateOpenFailures|TestUnaryRejectsInvalidRequests|TestEnvelopeValidationMatchesBothForms|TestServerEarlyTermination|TestParseFrame)$' .",
+      "timeout_seconds": 600,
+      "expect": {
+        "exit_code": 0,
+        "output_excludes": [
+          "no tests to run",
+          "no test files",
+          "no fuzz tests to fuzz"
+        ]
+      }
+    },
+    {
+      "id": "security",
+      "claim": "C5",
+      "command": "go test -race -count=1 -run '^(TestServerIgnoresInjectedRequestInbox|TestServerInjectedReplyInboxIsSilent|TestCancelUnknownStreamIDIsIgnored|TestCancelOtherServiceDoesNotCancelCall|TestCancelSameAccountCanForgeLiveStreamID|TestACLNarrowPermissionsCarryEveryStreamType|TestACLPermissionGaps)$' .",
+      "timeout_seconds": 900,
+      "expect": {
+        "exit_code": 0,
+        "output_excludes": [
+          "no tests to run",
+          "no test files",
+          "no fuzz tests to fuzz"
+        ]
+      }
+    },
+    {
+      "id": "vuln",
+      "claim": "C6",
+      "command": "govulncheck ./...",
+      "timeout_seconds": 600,
+      "expect": {
+        "exit_code": 0,
+        "output_contains": "No vulnerabilities found."
+      }
+    },
+    {
+      "id": "registry-injection",
+      "claim": "C7",
+      "command": "go test -race -count=1 -run '^TestUnknownTokensDoNotGrowRegistries$' .",
+      "timeout_seconds": 600,
+      "expect": {
+        "exit_code": 0,
+        "output_excludes": [
+          "no tests to run",
+          "no test files",
+          "no fuzz tests to fuzz"
+        ]
+      }
+    },
+    {
+      "id": "registry-ceiling",
+      "claim": "C8",
+      "command": "go test -race -count=1 -run '^(TestRegistryNeverExceedsMaxConcurrent|TestRegisterFailureCancelsTheStreamContext)$' .",
+      "timeout_seconds": 600,
+      "expect": {
+        "exit_code": 0,
+        "output_excludes": [
+          "no tests to run",
+          "no test files",
+          "no fuzz tests to fuzz"
+        ]
+      }
+    },
+    {
+      "id": "unary-collision",
+      "claim": "C11",
+      "command": "go test -race -count=1 -run '^TestUnaryStreamIDCollisionIsRejected$' .",
+      "timeout_seconds": 600,
+      "expect": {
+        "exit_code": 0,
+        "output_excludes": [
+          "no tests to run",
+          "no test files",
+          "no fuzz tests to fuzz"
+        ]
+      }
+    },
+    {
+      "id": "metrics-panic",
+      "claim": "C12",
+      "command": "go test -race -count=1 -run '^TestMetricsPanicDuringConstructionReleasesTheSlot$' .",
+      "timeout_seconds": 600,
+      "expect": {
+        "exit_code": 0,
+        "output_excludes": [
+          "no tests to run",
+          "no test files",
+          "no fuzz tests to fuzz"
+        ]
+      }
+    },
+    {
+      "id": "shutdown-residue",
+      "claim": "C9",
+      "command": "go test -race -count=1 -run '^TestShutdownTimeoutLogsResidualCalls$' .",
+      "timeout_seconds": 600,
+      "expect": {
+        "exit_code": 0,
+        "output_excludes": [
+          "no tests to run",
+          "no test files",
+          "no fuzz tests to fuzz"
+        ]
+      }
+    },
+    {
+      "id": "keepalive-boundary",
+      "claim": "C10",
+      "command": "go test -race -count=1 -run '^(TestKeepaliveIdleStreamSurvivesManyIntervals|TestKeepaliveOneSidedDisableKillsTheEnabledSide|TestKeepaliveValidatesOptions)$' .",
+      "timeout_seconds": 600,
+      "expect": {
+        "exit_code": 0,
+        "output_excludes": [
+          "no tests to run",
+          "no test files",
+          "no fuzz tests to fuzz"
+        ]
+      }
+    },
+    {
+      "id": "subject-cache-bound",
+      "claim": "C13",
+      "command": "go test -race -count=1 -run '^TestProcedureCacheIsBounded$' .",
+      "timeout_seconds": 600,
+      "expect": {
+        "exit_code": 0,
+        "output_excludes": [
+          "no tests to run",
+          "no test files",
+          "no fuzz tests to fuzz"
+        ]
+      }
+    },
+    {
+      "id": "mount-race",
+      "claim": "C17",
+      "command": "go test -race -count=1 -run '^TestMountConcurrentOpenRace$' .",
+      "timeout_seconds": 600,
+      "expect": {
+        "exit_code": 0,
+        "output_excludes": [
+          "no tests to run",
+          "no test files",
+          "no fuzz tests to fuzz"
+        ]
+      }
+    },
+    {
+      "id": "token-random",
+      "claim": "C18",
+      "command": "go test -race -count=1 -run '^(TestTokenShape|TestTokenNoCollision|TestTokensNotPredictableFromSamples|TestMicroIDIsNotARoutingToken)$' .",
+      "timeout_seconds": 600,
+      "expect": {
+        "exit_code": 0,
+        "output_excludes": [
+          "no tests to run",
+          "no test files",
+          "no fuzz tests to fuzz"
+        ]
+      }
+    },
+    {
+      "id": "credit-no-loss",
+      "claim": "C19",
+      "command": "go test -race -count=1 -run '^(TestCreditDueStaysOutstandingUntilMarked|TestFailedPublishKeepsCreditOutstanding|TestPingCarriesConsumedWhenWindowLimited|TestServerPingCarriesConsumedWhenWindowLimited|TestSendWindowRejectsCreditBeyondSent|TestFlowControlClientRejectsCreditBeyondSent|TestServerRejectsCreditBeyondSent)$' .",
+      "timeout_seconds": 600,
+      "expect": {
+        "exit_code": 0,
+        "output_excludes": [
+          "no tests to run",
+          "no test files",
+          "no fuzz tests to fuzz"
+        ]
+      }
+    },
+    {
+      "id": "lifetime-bounds",
+      "claim": "C21",
+      "command": "go test -race -count=1 -run '^(TestLifetimeOptionsValidate|TestMaxCallDurationTruncatesStream|TestStreamIdleTimeoutReapsPingOnlyStream|TestStreamIdleTimeoutCountsCreditAsProgress|TestStreamIdleTimeoutCountsServerSends)$' .",
+      "timeout_seconds": 600,
+      "expect": {
+        "exit_code": 0,
+        "output_excludes": [
+          "no tests to run",
+          "no test files",
+          "no fuzz tests to fuzz"
+        ]
+      }
+    },
+    {
+      "id": "input-bounds",
+      "claim": "C20",
+      "command": "go test -race -count=1 -run '^(TestClientRejectsReadyOutsideInboxPrefix|TestUnaryRejectsWildcardReplyInbox|TestUnaryTimeoutAboveLimitIsRejected|TestUnaryReceiveClearsRequestPayload|TestLateFrameAfterEndIsDropped|TestEndPublishFailureIsLoggedAndCounted|TestMicroReplyInSystemNamespaceIsDropped|TestCallbackPanicIsContained|TestCallbackPanicInStreamEndedIsContained|TestValidateReadyRejectsBadRequestSubject|TestValidateReadyRejectsWindowAboveLimit)$' .",
+      "timeout_seconds": 900,
+      "expect": {
+        "exit_code": 0,
+        "output_excludes": [
+          "no tests to run",
+          "no test files",
+          "no fuzz tests to fuzz"
+        ]
+      }
+    },
+    {
+      "id": "decompress-bound",
+      "claim": "C26",
+      "command": "go test -race -count=1 -run '^(TestDecompressMessageBounds|TestServerRejectsCompressedRequestOverReadLimit|TestClientRejectsCompressedResponseOverReadLimit|TestServerRejectsCompressedStreamMessageOverReadLimit)$' .",
+      "timeout_seconds": 600,
+      "expect": {
+        "exit_code": 0,
+        "output_excludes": [
+          "no tests to run",
+          "no test files",
+          "no fuzz tests to fuzz"
+        ]
+      }
+    },
+    {
+      "id": "sequence-gap",
+      "claim": "C27",
+      "command": "go test -race -count=1 -run '^(TestClientRejectsSequenceFaults|TestServerRejectsSequenceGap)$' .",
+      "timeout_seconds": 600,
+      "expect": {
+        "exit_code": 0,
+        "output_excludes": [
+          "no tests to run",
+          "no test files",
+          "no fuzz tests to fuzz"
+        ]
+      }
+    },
+    {
+      "id": "unavailable-on-loss",
+      "claim": "C28",
+      "command": "go test -race -count=1 -run '^(TestServerExitsBeforeReady|TestCommittedButServerCrash)$' .",
+      "timeout_seconds": 600,
+      "expect": {
+        "exit_code": 0,
+        "output_excludes": [
+          "no tests to run",
+          "no test files",
+          "no fuzz tests to fuzz"
+        ]
+      }
+    },
+    {
+      "id": "queue-group",
+      "claim": "C29",
+      "command": "go test -race -count=1 -run '^(TestWithQueueGroupNamesTheMountedGroup|TestDistinctQueueGroupsEachReceiveTheCall|TestQueueGroupBalancesUnaryCalls|TestQueueGroupPinsBidiToAcceptedInstance)$' .",
+      "timeout_seconds": 900,
+      "expect": {
+        "exit_code": 0,
+        "output_excludes": [
+          "no tests to run",
+          "no test files",
+          "no fuzz tests to fuzz"
+        ]
+      }
+    },
+    {
+      "id": "byte-envelope",
+      "claim": "C14",
+      "command": "go test -race -count=1 -run '^TestByteEnvelopeSentinel$' .",
+      "timeout_seconds": 600,
+      "expect": {
+        "exit_code": 0,
+        "output_excludes": [
+          "no tests to run",
+          "no test files",
+          "no fuzz tests to fuzz"
+        ]
+      }
+    },
+    {
+      "id": "unary-deadline-required",
+      "claim": "C15",
+      "command": "go test -race -count=1 -run '^TestUnaryDeadlineRequired$' .",
+      "timeout_seconds": 600,
+      "expect": {
+        "exit_code": 0,
+        "output_excludes": [
+          "no tests to run",
+          "no test files",
+          "no fuzz tests to fuzz"
+        ]
+      }
+    },
+    {
+      "id": "liveness-budget",
+      "claim": "C22",
+      "command": "go test -race -count=1 -run '^(TestKeepalivePingSkipsBlockedSender|TestKeepaliveDeferredPingReschedulesSoon|TestStreamIdleTimeoutIgnoresRepeatedCredit|TestUnaryMaxCallDurationAppliesWithoutClientTimeout|TestIdleEndPublishFailureIsLoggedAndCounted)$' .",
+      "timeout_seconds": 900,
+      "expect": {
+        "exit_code": 0,
+        "output_excludes": [
+          "no tests to run",
+          "no test files",
+          "no fuzz tests to fuzz"
+        ]
+      }
+    },
+    {
+      "id": "metadata-bound",
+      "claim": "C23",
+      "command": "go test -race -count=1 -run '^(TestClientSealsResponseMetadataAfterFirstMessage|TestClientBoundsResponseMetadata)$' .",
+      "timeout_seconds": 900,
+      "expect": {
+        "exit_code": 0,
+        "output_excludes": [
+          "no tests to run",
+          "no test files",
+          "no fuzz tests to fuzz"
+        ]
+      }
+    },
+    {
+      "id": "call-hygiene",
+      "claim": "C24",
+      "command": "go test -race -count=1 -run '^(TestEndStreamDropsInvalidTrailerKeys|TestProtocolErrorLogIsBounded)$' .",
+      "timeout_seconds": 900,
+      "expect": {
+        "exit_code": 0,
+        "output_excludes": [
+          "no tests to run",
+          "no test files",
+          "no fuzz tests to fuzz"
+        ]
+      }
+    },
+    {
+      "id": "state-invariants",
+      "claim": "C25",
+      "command": "go test -race -count=1 -run '^(TestClientInvariantsAcrossTerminationPaths|TestClientInvariantsUnderConcurrentTermination|TestServerInvariantsAcrossTerminationPaths|TestServerInvariantsWhenDrainingRequests)$' .",
+      "timeout_seconds": 900,
+      "expect": {
+        "exit_code": 0,
+        "output_excludes": [
+          "no tests to run",
+          "no test files",
+          "no fuzz tests to fuzz"
+        ]
+      }
+    },
+    {
+      "id": "tools-checks",
+      "claim": "C30",
+      "command": "cd tools && go vet ./... && go test -count=1 ./connectnatsvet && golangci-lint run ./... && go build -o /tmp/connectnats-vet ./cmd/connectnats-vet && cd .. && go vet -vettool=/tmp/connectnats-vet ./...",
+      "timeout_seconds": 900,
+      "expect": {
+        "exit_code": 0,
+        "output_excludes": [
+          "no tests to run",
+          "no test files",
+          "no fuzz tests to fuzz"
+        ]
+      }
+    },
+    {
+      "id": "examples-checks",
+      "claim": "C31",
+      "command": "cd tools && go build -o /tmp/connectnats-vet ./cmd/connectnats-vet && cd ../example && go vet ./... && go test -race -count=1 ./otel ./server && golangci-lint run ./... && go vet -vettool=/tmp/connectnats-vet ./...",
+      "timeout_seconds": 900,
+      "expect": {
+        "exit_code": 0,
+        "output_excludes": [
+          "no tests to run",
+          "no test files",
+          "no fuzz tests to fuzz"
+        ]
+      }
+    },
+    {
+      "id": "publish-budget",
+      "claim": "C32",
+      "command": "go test -race -count=1 -run '^(TestCodecNamesAreCached|TestEndPublishRetriesWithoutTrailerOnMaxPayload|TestUnaryStatusRetriesWithoutMetadataOnMaxPayload|TestUnarySendRetriesWithoutTrailersOnMaxPayload)$' .",
+      "timeout_seconds": 900,
+      "expect": {
+        "exit_code": 0,
+        "output_excludes": [
+          "no tests to run",
+          "no test files",
+          "no fuzz tests to fuzz"
+        ]
+      }
+    },
+    {
+      "id": "bench",
+      "command": "go test -run '^$' -bench '^(BenchmarkUnary|BenchmarkBidiPingPong|BenchmarkParseFrame)$' -benchmem -benchtime=200x .",
+      "timeout_seconds": 900,
+      "observe": true,
+      "expect": {
+        "exit_code": 0,
+        "output_contains": "ns/op",
+        "output_excludes": [
+          "no tests to run",
+          "no test files",
+          "no fuzz tests to fuzz"
+        ]
+      }
+    },
+    {
+      "id": "reject-publish-budget",
+      "claim": "C33",
+      "command": "go test -race -count=1 -run '^(TestUnaryRejectRetriesOnMaxPayload)$' .",
+      "timeout_seconds": 900,
+      "expect": {
+        "exit_code": 0,
+        "output_excludes": [
+          "no tests to run",
+          "no test files",
+          "no fuzz tests to fuzz"
+        ]
+      }
+    }
+  ],
+  "mutations": [
+    {
+      "id": "stream-abort-guard",
+      "claim": "C3",
+      "file": "server_stream.go",
+      "find": "func (s *serverStream) abortWith(err *connect.Error) {\n\ts.mu.Lock()\n\tif s.finished || s.endSent || s.terminating != nil {\n",
+      "replace": "func (s *serverStream) abortWith(err *connect.Error) {\n\ts.mu.Lock()\n\tif s.finished || s.endSent {\n",
+      "test": "go test -race -count=1 -run '^TestShutdownKeepsEstablishedStreamReason$' .",
+      "description": "Shutdown 覆盖已建立的终止原因（帧）",
+      "timeout_seconds": 600
+    },
+    {
+      "id": "stream-finalize-protocol-override",
+      "claim": "C3",
+      "file": "server_stream.go",
+      "find": "\t\t\tfinal := scrubHandlerError(handlerErr)\n\t\t\tif s.terminating != nil {\n",
+      "replace": "\t\t\tfinal := scrubHandlerError(handlerErr)\n\t\t\tif false && s.terminating != nil {\n",
+      "test": "go test -race -count=1 -run '^TestShutdownKeepsEstablishedStreamReason$' .",
+      "description": "协议错误已建立时，finalize 改用 handler 错误发 end",
+      "timeout_seconds": 600
+    },
+    {
+      "id": "unary-abort-guard",
+      "claim": "C3",
+      "file": "unary_server.go",
+      "find": "func (c *serverUnaryCall) abortWith(err *connect.Error) {\n\tc.mu.Lock()\n\tif c.sent || c.aborted || c.peerCanceled || c.finishing {\n",
+      "replace": "func (c *serverUnaryCall) abortWith(err *connect.Error) {\n\tc.mu.Lock()\n\tif c.sent || c.aborted {\n",
+      "test": "go test -race -count=1 -run '^TestShutdownKeepsFirstUnaryStatus$' .",
+      "description": "Shutdown 覆盖对端取消或已发布状态（一元）",
+      "timeout_seconds": 600
+    },
+    {
+      "id": "unary-finish-claim",
+      "claim": "C3",
+      "file": "unary_server.go",
+      "find": "\tc.finishing = true\n",
+      "replace": "",
+      "test": "go test -race -count=1 -run '^TestShutdownKeepsFirstUnaryStatus$' .",
+      "description": "finish 写状态前不占位，迟到的 abort 再写一条",
+      "timeout_seconds": 600
+    },
+    {
+      "id": "open-version-check",
+      "claim": "C4",
+      "file": "wire.go",
+      "find": "\t// Step 3: this package speaks exactly one version.\n\tif version != protocolVersion {\n",
+      "replace": "\t// Step 3: this package speaks exactly one version.\n\tif false {\n",
+      "test": "go test -count=1 -run '^TestValidateOpenFailures$' .",
+      "description": "帧形态接受不支持的协议版本",
+      "timeout_seconds": 600
+    },
+    {
+      "id": "unary-version-check",
+      "claim": "C4",
+      "file": "unary_server.go",
+      "find": "\tif version != protocolVersion {\n",
+      "replace": "\tif false {\n",
+      "test": "go test -count=1 -run '^TestUnaryRejectsInvalidRequests$' .",
+      "description": "单消息形态接受不支持的协议版本",
+      "timeout_seconds": 600
+    },
+    {
+      "id": "pool-inject-server",
+      "claim": "C7",
+      "file": "server.go",
+      "find": "\tvalue, ok := s.poolRoutes.Load(token)\n\tif !ok {\n\t\treturn\n\t}\n",
+      "replace": "\tvalue, ok := s.poolRoutes.Load(token)\n\tif !ok {\n\t\ts.poolRoutes.Store(token, (*serverStream)(nil))\n\t\treturn\n\t}\n",
+      "test": "go test -race -count=1 -run '^TestUnknownTokensDoNotGrowRegistries$' .",
+      "description": "服务端请求池把未知 token 写入 poolRoutes",
+      "timeout_seconds": 600
+    },
+    {
+      "id": "pool-inject-client",
+      "claim": "C7",
+      "file": "transport.go",
+      "find": "\tt.routesMu.RLock()\n\tcall, ok := t.routes[streamID]\n\tt.routesMu.RUnlock()\n\tif !ok {\n\t\treturn\n\t}\n",
+      "replace": "\tt.routesMu.RLock()\n\tcall, ok := t.routes[streamID]\n\tt.routesMu.RUnlock()\n\tif !ok {\n\t\tt.routesMu.Lock()\n\t\tt.routes[streamID] = nil\n\t\tt.routesMu.Unlock()\n\t\treturn\n\t}\n",
+      "test": "go test -race -count=1 -run '^TestUnknownTokensDoNotGrowRegistries$' .",
+      "description": "客户端响应池把未知 token 写入 routes",
+      "timeout_seconds": 600
+    },
+    {
+      "id": "cancel-inject-server",
+      "claim": "C7",
+      "file": "unary_server.go",
+      "find": "\ts.mu.Lock()\n\tcall, ok := s.cancelRoutes[streamID]\n\ts.mu.Unlock()\n\tif !ok {\n\t\treturn\n\t}\n",
+      "replace": "\ts.mu.Lock()\n\tcall, ok := s.cancelRoutes[streamID]\n\ts.mu.Unlock()\n\tif !ok {\n\t\ts.mu.Lock()\n\t\ts.cancelRoutes[streamID] = nil\n\t\ts.mu.Unlock()\n\t\treturn\n\t}\n",
+      "test": "go test -race -count=1 -run '^TestUnknownTokensDoNotGrowRegistries$' .",
+      "description": "服务取消子树把未知 token 写入 cancelRoutes",
+      "timeout_seconds": 600
+    },
+    {
+      "id": "acquire-after-register",
+      "claim": "C8",
+      "file": "server_dispatch.go",
+      "find": "\tif !s.acquire() {\n\t\ts.reject(req.streamID, req.procedure, msg.Reply, errorf(\n\t\t\tconnect.CodeResourceExhausted,\n\t\t\t\"server is already handling %d concurrent calls\",\n\t\t\ts.opts.maxConcurrent,\n\t\t))\n\t\treturn\n\t}\n\t// The server owns the request inbox: the client learns the full subject\n\t// from ready. The token is server-generated so a client cannot choose (or\n\t// collide with) another call's routing key.\n\trouteToken := randomToken()\n\treqInbox := s.poolPrefix + routeToken + \".\" + inboxRequestSuffix\n\tstream := newServerStream(\n\t\ts, req, spec, singleRequest, requestCoding, responseCoding,\n\t\tmsg.Subject, msg.Reply, routeToken, reqInbox,\n\t)\n\tif !s.adopt(stream, msg.Reply) {\n\t\treturn\n\t}\n",
+      "replace": "\t// The server owns the request inbox: the client learns the full subject\n\t// from ready. The token is server-generated so a client cannot choose (or\n\t// collide with) another call's routing key.\n\trouteToken := randomToken()\n\treqInbox := s.poolPrefix + routeToken + \".\" + inboxRequestSuffix\n\tstream := newServerStream(\n\t\ts, req, spec, singleRequest, requestCoding, responseCoding,\n\t\tmsg.Subject, msg.Reply, routeToken, reqInbox,\n\t)\n\tif !s.register(stream) {\n\t\tstream.cancel()\n\t\ts.reject(req.streamID, req.procedure, msg.Reply, errorf(connect.CodeUnavailable, \"server is not accepting calls\"))\n\t\treturn\n\t}\n\tif !s.acquire() {\n\t\ts.mu.Lock()\n\t\tdelete(s.streams, stream)\n\t\ts.mu.Unlock()\n\t\ts.poolRoutes.Delete(stream.routeToken)\n\t\tstream.cancel()\n\t\ts.reject(req.streamID, req.procedure, msg.Reply, errorf(\n\t\t\tconnect.CodeResourceExhausted,\n\t\t\t\"server is already handling %d concurrent calls\",\n\t\t\ts.opts.maxConcurrent,\n\t\t))\n\t\treturn\n\t}\n",
+      "test": "go test -race -count=1 -run '^TestRegistryNeverExceedsMaxConcurrent$' .",
+      "description": "先注册路由再抢名额，注册表峰值超过 maxConcurrent",
+      "timeout_seconds": 600
+    },
+    {
+      "id": "unary-collision-check",
+      "claim": "C11",
+      "file": "unary_server.go",
+      "find": "\tif _, exists := s.cancelRoutes[call.streamID]; exists {\n\t\treturn errorf(connect.CodeInvalidArgument, \"stream ID %q is already active\", call.streamID)\n\t}\n",
+      "replace": "",
+      "test": "go test -race -count=1 -run '^TestUnaryStreamIDCollisionIsRejected$' .",
+      "description": "重复的活跃 streamID 覆盖已有取消路由",
+      "timeout_seconds": 600
+    },
+    {
+      "id": "metrics-panic-unary",
+      "claim": "C12",
+      "file": "unary_client.go",
+      "find": "\tconstructed := false\n",
+      "replace": "\tconstructed := true\n",
+      "test": "go test -race -count=1 -run '^TestMetricsPanicDuringConstructionReleasesTheSlot$' .",
+      "description": "一元构造函数在指标回调 panic 后不释放路由与名额",
+      "timeout_seconds": 600
+    },
+    {
+      "id": "metrics-panic-stream",
+      "claim": "C12",
+      "file": "client_stream.go",
+      "find": "\tconstructed := false\n",
+      "replace": "\tconstructed := true\n",
+      "test": "go test -race -count=1 -run '^TestMetricsPanicDuringConstructionReleasesTheSlot$' .",
+      "description": "流式构造函数在指标回调 panic 后不释放路由与名额",
+      "timeout_seconds": 600
+    },
+    {
+      "id": "shutdown-residue-log",
+      "claim": "C9",
+      "file": "server.go",
+      "find": "\t\t\ts.logShutdownResidue()\n",
+      "replace": "",
+      "test": "go test -race -count=1 -run '^TestShutdownTimeoutLogsResidualCalls$' .",
+      "description": "Shutdown 超时不再记录残留条目数",
+      "timeout_seconds": 600
+    },
+    {
+      "id": "keepalive-expiry-check",
+      "claim": "C10",
+      "file": "keepalive.go",
+      "find": "\tif l.timeout > 0 && elapsed-seen >= l.timeout {\n\t\tpeer.keepaliveExpired()\n",
+      "replace": "\tif false && l.timeout > 0 && elapsed-seen >= l.timeout {\n\t\tpeer.keepaliveExpired()\n",
+      "test": "go test -race -count=1 -run '^TestKeepaliveOneSidedDisableKillsTheEnabledSide$' .",
+      "description": "keepalive 不再按 timeout 判死静默对端",
+      "timeout_seconds": 600
+    },
+    {
+      "id": "keepalive-validation",
+      "claim": "C10",
+      "file": "connectnats.go",
+      "find": "\t\tif o.keepaliveTimeout/2 < o.keepaliveInterval {\n\t\t\treturn errors.New(\"connectnats: keepalive timeout must be at least twice the interval\")\n\t\t}\n",
+      "replace": "\t\tif o.keepaliveTimeout <= o.keepaliveInterval {\n\t\t\treturn errors.New(\"connectnats: keepalive timeout must exceed the interval\")\n\t\t}\n",
+      "test": "go test -count=1 -run '^TestKeepaliveValidatesOptions$' .",
+      "description": "keepalive 校验放回 timeout > interval，30/31 通过",
+      "timeout_seconds": 600
+    },
+    {
+      "id": "subject-cache-cap",
+      "claim": "C13",
+      "file": "transport.go",
+      "find": "\tif t.subjectCount.Load() < maxSubjectCache {\n\t\tt.subjects.Store(procedure, route)\n\t\tt.subjectCount.Add(1)\n\t}\n",
+      "replace": "\tt.subjects.Store(procedure, route)\n\tt.subjectCount.Add(1)\n",
+      "test": "go test -count=1 -run '^TestProcedureCacheIsBounded$' .",
+      "description": "procedure 缓存没有上限，10⁴ 个名字全部写入",
+      "timeout_seconds": 600
+    },
+    {
+      "id": "envelope-window-default",
+      "claim": "C14",
+      "file": "connectnats.go",
+      "find": "\tdefaultWindow             = 16\n",
+      "replace": "\tdefaultWindow             = 8\n",
+      "test": "go test -count=1 -run '^TestByteEnvelopeSentinel$' .",
+      "description": "默认窗口从 16 改回 8，发布过的字节包络静默收窄一半",
+      "timeout_seconds": 600
+    },
+    {
+      "id": "unary-deadline-check",
+      "claim": "C15",
+      "file": "unary_client.go",
+      "find": "\tif t.opts.unaryDeadlineRequired {\n",
+      "replace": "\tif false && t.opts.unaryDeadlineRequired {\n",
+      "test": "go test -count=1 -run '^TestUnaryDeadlineRequired$' .",
+      "description": "严格模式开关不起作用，无 deadline 的调用照常发出",
+      "timeout_seconds": 600
+    },
+    {
+      "id": "stream-ended-outside-once",
+      "claim": "C16",
+      "file": "client_stream.go",
+      "find": "\tclaimed := false\n\ts.cleanupOnce.Do(func() {\n\t\tclaimed = true\n\t\ts.cancel()\n\t\ts.stopReader()\n\t\ts.releaseSlot()\n\t\ts.detach()\n\t})\n\tif !claimed {\n\t\treturn\n\t}\n\t// StreamEnded runs after cleanupOnce completed, not inside it: the callback\n\t// may call Close, which re-enters cleanup, and sync.Once is not reentrant.\n\tif s.opts.wantsStreamEnded() {\n\t\toutcome := s.outcome()\n\t\tinfo := s.metricsEndInfo()\n\t\tinfo.ReconnectFailure = reconnectFailure(s.conn, outcome)\n\t\ts.opts.streamEnded(info, outcome)\n\t}\n",
+      "replace": "\ts.cleanupOnce.Do(func() {\n\t\ts.cancel()\n\t\ts.stopReader()\n\t\ts.releaseSlot()\n\t\ts.detach()\n\t\tif s.opts.wantsStreamEnded() {\n\t\t\toutcome := s.outcome()\n\t\t\tinfo := s.metricsEndInfo()\n\t\t\tinfo.ReconnectFailure = reconnectFailure(s.conn, outcome)\n\t\t\ts.opts.streamEnded(info, outcome)\n\t\t}\n\t})\n",
+      "test": "go test -race -count=1 -timeout 120s -run '^(TestStreamEndedCallbackMayClose|TestUnaryStreamEndedCallbackMayClose)$' .",
+      "description": "StreamEnded 回调移回 cleanupOnce 内，回调里 Close 重入同一个 Once 死锁",
+      "timeout_seconds": 300
+    },
+    {
+      "id": "unary-sending-guard",
+      "claim": "C16",
+      "file": "unary_server.go",
+      "find": "\tif c.sending {\n\t\t// Send owns the single publish until it returns. Record the status for\n\t\t// the failing path and cancel the handler; a successful publish drops\n\t\t// the record because its own response is the answer.\n\t\tif c.abortPending == nil {\n\t\t\tc.abortPending = err\n\t\t}\n\t\tc.cancel()\n\t\tc.mu.Unlock()\n\t\treturn\n\t}\n",
+      "replace": "\t// abortWith no longer defers to an in-flight Send.\n",
+      "test": "go test -race -count=1 -run '^(TestUnaryAbortWhileSendingSkipsPublish|TestUnarySendAbortRaceExactlyOneResponse)$' .",
+      "description": "abortWith 不看 sending，Send 在飞时再写一条状态",
+      "timeout_seconds": 600
+    },
+    {
+      "id": "server-seq-commit-after-publish",
+      "claim": "C16",
+      "file": "server_stream.go",
+      "find": "\tnext := s.send.nextSeqLocked()\n\tsetHeaderInt(frame.header, headerSeq, next)\n\tflushHeaders := false\n\tif !s.headersFlushed {\n\t\tif err := encodeMetadata(s.info.ResponseHeader(), headerResponsePrefix, frame.header); err != nil {\n\t\t\treturn errorf(connect.CodeInternal, \"%v\", err)\n\t\t}\n\t\tflushHeaders = true\n\t}\n\tif stats.CompressedSize > 0 {\n\t\tsetHeaderBool(frame.header, headerCompressed, true)\n\t}\n\tif err := s.publishLocked(s.respInbox, frame, payload); err != nil {\n\t\treturn err\n\t}\n\t// Commit the sequence and the header flush only after the frame reached the\n\t// wire, so a failed publish leaves both for the retry.\n\ts.send.commitLocked(next)\n",
+      "replace": "\tnext := s.send.nextSeqLocked()\n\tsetHeaderInt(frame.header, headerSeq, next)\n\t// Commit the sequence before the frame is encoded and published.\n\ts.send.commitLocked(next)\n\tflushHeaders := false\n\tif !s.headersFlushed {\n\t\tif err := encodeMetadata(s.info.ResponseHeader(), headerResponsePrefix, frame.header); err != nil {\n\t\t\treturn errorf(connect.CodeInternal, \"%v\", err)\n\t\t}\n\t\tflushHeaders = true\n\t}\n\tif stats.CompressedSize > 0 {\n\t\tsetHeaderBool(frame.header, headerCompressed, true)\n\t}\n\tif err := s.publishLocked(s.respInbox, frame, payload); err != nil {\n\t\treturn err\n\t}\n",
+      "test": "go test -race -count=1 -run '^TestServerSendSeqNotConsumedOnHeaderEncodeFailure$' .",
+      "description": "服务端在编码/发布前提交序号，失败后重试出现序号缺口",
+      "timeout_seconds": 600
+    },
+    {
+      "id": "client-seq-commit-after-publish",
+      "claim": "C16",
+      "file": "client_stream.go",
+      "find": "\tif err := s.publishLocked(frame, payload); err != nil {\n\t\treturn err\n\t}\n\t// Commit the sequence only after the frame reached the wire. A failed\n\t// publish must leave the sequence untouched so the retry carries the number\n\t// the peer still expects instead of opening an unrecoverable gap.\n\ts.send.commitLocked(next)\n",
+      "replace": "\ts.send.commitLocked(next)\n\tif err := s.publishLocked(frame, payload); err != nil {\n\t\treturn err\n\t}\n",
+      "test": "go test -race -count=1 -run '^TestClientSendSeqNotConsumedOnPublishFailure$' .",
+      "description": "客户端在发布失败前提交序号，重试被服务端判为序号缺口",
+      "timeout_seconds": 600
+    },
+    {
+      "id": "subject-cache-serialized",
+      "claim": "C17",
+      "file": "transport.go",
+      "find": "\tt.subjectMu.Lock()\n\tif cached, ok := t.subjects.Load(procedure); ok {\n\t\tt.subjectMu.Unlock()\n\t\tif existing, ok := cached.(methodRoute); ok {\n\t\t\treturn existing, nil\n\t\t}\n\t\treturn route, nil\n\t}\n\tif t.subjectCount.Load() < maxSubjectCache {\n\t\tt.subjects.Store(procedure, route)\n\t\tt.subjectCount.Add(1)\n\t}\n\tt.subjectMu.Unlock()\n",
+      "replace": "\tt.subjectMu.Lock()\n\tt.subjectMu.Unlock()\n\tif cached, ok := t.subjects.Load(procedure); ok {\n\t\tif existing, ok := cached.(methodRoute); ok {\n\t\t\treturn existing, nil\n\t\t}\n\t\treturn route, nil\n\t}\n\tif t.subjectCount.Load() < maxSubjectCache {\n\t\tt.subjects.Store(procedure, route)\n\t\tt.subjectCount.Add(1)\n\t}\n",
+      "test": "go test -race -count=1 -run '^TestSubjectCacheConcurrentBound$' .",
+      "description": "缓存准入不再串行：同名 procedure 被并发计数多次，并发下越过上限",
+      "timeout_seconds": 600
+    },
+    {
+      "id": "opening-slot-early-release",
+      "claim": "C17",
+      "file": "client_stream.go",
+      "find": "\ts.openingStopOnce.Do(func() {\n\t\ts.releaseSlot()\n\t\tgo func() {\n",
+      "replace": "\ts.openingStopOnce.Do(func() {\n\t\tgo func() {\n",
+      "test": "go test -race -count=1 -run '^TestOpeningCancelReleasesSlot$' .",
+      "description": "opening 阶段取消不立即还名额，宽限期内并发调用被 ResourceExhausted 拒绝",
+      "timeout_seconds": 600
+    },
+    {
+      "id": "credit-rollback",
+      "claim": "C19",
+      "file": "client_stream.go",
+      "find": "\tcredit, piggyback := s.recv.stampOutstandingCredit(frame)\n\tif err := s.publishRawLocked(s.reqInbox, \"\", frame, payload); err != nil {\n\t\treturn err\n\t}\n\tif piggyback {\n\t\ts.recv.markCredited(credit)\n\t}\n\treturn nil\n",
+      "replace": "\tcredit, piggyback := s.recv.stampOutstandingCredit(frame)\n\tif piggyback {\n\t\ts.recv.markCredited(credit)\n\t}\n\treturn s.publishRawLocked(s.reqInbox, \"\", frame, payload)\n",
+      "test": "go test -race -count=1 -run '^TestFailedPublishKeepsCreditOutstanding$' .",
+      "description": "credit 在发布前就记为已告知，失败的帧丢失累计值",
+      "timeout_seconds": 600
+    },
+    {
+      "id": "ping-consumed-zero",
+      "claim": "C19",
+      "file": "flow.go",
+      "find": "\tif f.limit > 0 {\n\t\tsetHeaderInt(frame.header, headerConsumed, f.dequeued)\n\t}\n",
+      "replace": "\tif f.limit > 0 {\n\t\tsetHeaderInt(frame.header, headerConsumed, 0)\n\t}\n",
+      "test": "go test -race -count=1 -run '^TestPingCarriesConsumedWhenWindowLimited$' .",
+      "description": "ping 不再重述累计 consumed（锚在 recvFlow.stampConsumedLocked 方法体），丢失的 credit 帧无法补带",
+      "timeout_seconds": 600
+    },
+    {
+      "id": "window-upper-bound",
+      "claim": "C20",
+      "file": "wire.go",
+      "find": "\tmaxFrameWindow = math.MaxInt32\n",
+      "replace": "\tmaxFrameWindow = math.MaxInt64\n",
+      "test": "go test -race -count=1 -run '^(TestValidateOpenFailures|TestValidateReadyRejectsWindowAboveLimit)$' .",
+      "description": "窗口上限被抬到 int64 最大值，超界窗口不再被拒并可能截断 int",
+      "timeout_seconds": 600
+    },
+    {
+      "id": "ping-deferred-marks-sent",
+      "claim": "C22",
+      "file": "client_stream.go",
+      "find": "func (s *clientStream) sendKeepalivePing() error {\n\tif !s.mu.TryLock() {\n\t\treturn errPingDeferred\n\t}\n",
+      "replace": "func (s *clientStream) sendKeepalivePing() error {\n\tif !s.mu.TryLock() {\n\t\ts.clock.markSent()\n\t\treturn nil\n\t}\n",
+      "test": "go test -race -count=1 -run '^TestKeepalivePingSkipsBlockedSender$' .",
+      "description": "发送锁被占时把 ping 记成已发送，接收为主的流会被对端判死",
+      "timeout_seconds": 600
+    },
+    {
+      "id": "credit-progress-repeated",
+      "claim": "C22",
+      "file": "server_stream.go",
+      "find": "\t\tif advanced {\n\t\t\ts.progress.markSeen()\n\t\t}\n",
+      "replace": "\t\tif advanced || true {\n\t\t\ts.progress.markSeen()\n\t\t}\n",
+      "test": "go test -race -count=1 -run '^TestStreamIdleTimeoutIgnoresRepeatedCredit$' .",
+      "description": "重复同一累计值的 credit 也算空闲进展，流可以无限续命",
+      "timeout_seconds": 600
+    },
+    {
+      "id": "unary-ignores-call-duration",
+      "claim": "C22",
+      "file": "unary_server.go",
+      "find": "\tif timeout := effectiveCallTimeout(clientTimeout, s.opts.maxCallDuration); timeout > 0 {\n",
+      "replace": "\tif timeout := clientTimeout; timeout > 0 {\n",
+      "test": "go test -race -count=1 -run '^TestUnaryMaxCallDurationAppliesWithoutClientTimeout$' .",
+      "description": "一元调用忽略 WithMaxCallDuration，不带超时的请求没有 deadline",
+      "timeout_seconds": 600
+    },
+    {
+      "id": "late-response-metadata-accepted",
+      "claim": "C23",
+      "file": "client_stream.go",
+      "find": "\tif s.responseMetaSealed {\n\t\treturn errorf(connect.CodeInternal, \"response metadata after the first message\")\n\t}\n",
+      "replace": "",
+      "test": "go test -race -count=1 -run '^TestClientSealsResponseMetadataAfterFirstMessage$' .",
+      "description": "首条响应消息之后仍把 Connect-Res-* 合并进 CallInfo，调用方可读的 map 被继续改写",
+      "timeout_seconds": 600
+    },
+    {
+      "id": "response-metadata-unbounded",
+      "claim": "C23",
+      "file": "client_stream.go",
+      "find": "\tif s.opts.headerMaxBytes > 0 && s.responseMetaBytes+size > s.opts.headerMaxBytes {\n\t\treturn errorf(\n\t\t\tconnect.CodeResourceExhausted,\n\t\t\t\"response metadata exceeds %d bytes\",\n\t\t\ts.opts.headerMaxBytes,\n\t\t)\n\t}\n",
+      "replace": "",
+      "test": "go test -race -count=1 -run '^TestClientBoundsResponseMetadata$' .",
+      "description": "响应元数据不再有累计上限，headers 帧不占 credit，map 可无限增长",
+      "timeout_seconds": 600
+    },
+    {
+      "id": "end-trailer-key-unchecked",
+      "claim": "C24",
+      "file": "status.go",
+      "find": "\t\tname, ok := canonicalHeaderName(key)\n\t\tif !ok {\n\t\t\tcontinue\n\t\t}\n",
+      "replace": "\t\tname := key\n",
+      "test": "go test -race -count=1 -run '^TestEndStreamDropsInvalidTrailerKeys$' .",
+      "description": "end 载荷的 trailer 键不做 header 名校验，非法名直接进入 ResponseTrailer",
+      "timeout_seconds": 600
+    },
+    {
+      "id": "register-failure-skip-cancel",
+      "claim": "C8",
+      "file": "server_dispatch.go",
+      "find": "\tstream.cancel()\n\ts.release()\n\ts.reject(stream.streamID, stream.spec.Procedure, reply, errorf(connect.CodeUnavailable, \"server is not accepting calls\"))\n",
+      "replace": "\ts.release()\n\ts.reject(stream.streamID, stream.spec.Procedure, reply, errorf(connect.CodeUnavailable, \"server is not accepting calls\"))\n",
+      "test": "go test -race -count=1 -run '^TestRegisterFailureCancelsTheStreamContext$' .",
+      "description": "注册失败时不取消 stream ctx，deadline 定时器一直持有到客户端给的期限",
+      "timeout_seconds": 600
+    },
+    {
+      "id": "protocol-error-log-untruncated",
+      "claim": "C24",
+      "file": "log.go",
+      "find": "\t\tmsgProtocolError,\n\t\t\"stream\", truncateLogValue(streamID, logProtocolFieldMaxBytes),\n\t\t\"procedure\", truncateLogValue(procedure, logProtocolFieldMaxBytes),\n\t\t\"subject\", truncateLogValue(subject, logProtocolFieldMaxBytes),\n",
+      "replace": "\t\tmsgProtocolError,\n\t\t\"stream\", streamID,\n\t\t\"procedure\", procedure,\n\t\t\"subject\", subject,\n",
+      "test": "go test -race -count=1 -run '^TestProtocolErrorLogIsBounded$' .",
+      "description": "协议错误日志不截断对端可控字段，一条 1 MiB procedure 的帧就能造出超长日志行",
+      "timeout_seconds": 600
+    },
+    {
+      "id": "state-queue-not-dequeued",
+      "claim": "C25",
+      "file": "flow.go",
+      "find": "\tf.bytes -= len(message.raw)\n\tf.dequeue()\n",
+      "replace": "\tf.bytes -= len(message.raw)\n",
+      "test": "go test -race -count=1 -run '^TestServerInvariantsWhenDrainingRequests$' .",
+      "description": "任一侧出队不记账（锚在 recvFlow.popLocked 方法体），received-dequeued 与队列长度永久分叉；服务端排空用例覆盖",
+      "timeout_seconds": 600
+    },
+    {
+      "id": "state-peer-cancel-not-aborted",
+      "claim": "C25",
+      "file": "server_stream.go",
+      "find": "\tif !s.finished && s.terminating == nil && !s.endSent {\n\t\ts.terminating = context.Canceled\n\t\ts.aborted = true\n\t\ts.cancel()\n",
+      "replace": "\tif !s.finished && s.terminating == nil && !s.endSent {\n\t\ts.terminating = context.Canceled\n\t\ts.cancel()\n",
+      "test": "go test -race -count=1 -run '^TestServerInvariantsAcrossTerminationPaths$' .",
+      "description": "对端取消不记 aborted，finalize 会给已经离开的对端补发 end 帧",
+      "timeout_seconds": 600
+    },
+    {
+      "id": "credit-beyond-sent",
+      "claim": "C19",
+      "file": "flow.go",
+      "find": "\tif value > w.sent {\n\t\treturn false, errorf(\n\t\t\tconnect.CodeDataLoss,\n\t\t\t\"%s %d exceeds the %d messages sent in this direction\",\n\t\t\theaderConsumed,\n\t\t\tvalue,\n\t\t\tw.sent,\n\t\t)\n\t}\n",
+      "replace": "",
+      "test": "go test -race -count=1 -run '^TestSendWindowRejectsCreditBeyondSent$' .",
+      "description": "credit 上界被移除，伪造的 Connect-Consumed 可以关掉发送窗口并无限刷新服务端 idle",
+      "timeout_seconds": 600
+    },
+    {
+      "id": "decompress-limit-ignored",
+      "claim": "C26",
+      "file": "message.go",
+      "find": "\tif readMaxBytes > 0 && len(data) > readMaxBytes {\n\t\treturn streamMessage{}, errorf(\n\t\t\tconnect.CodeResourceExhausted,\n\t\t\t\"message is larger than configured max %d\",\n\t\t\treadMaxBytes,\n\t\t)\n\t}\n",
+      "replace": "",
+      "test": "go test -race -count=1 -run '^(TestDecompressMessageBounds|TestServerRejectsCompressedRequestOverReadLimit)$' .",
+      "description": "解压后不再复核大小，一个在线路上只有几百字节的压缩帧可以解出任意大的消息；单元用例与服务端一元用例都覆盖",
+      "timeout_seconds": 600
+    },
+    {
+      "id": "decompress-limit-off-by-one",
+      "claim": "C26",
+      "file": "message.go",
+      "find": "\tif readMaxBytes > 0 && len(data) > readMaxBytes {\n",
+      "replace": "\tif readMaxBytes > 0 && len(data) >= readMaxBytes {\n",
+      "test": "go test -race -count=1 -run '^TestDecompressMessageBounds$' .",
+      "description": "边界写成 >=，恰好等于上限的消息被误拒；README 承诺的是「解压后超过」才拒绝",
+      "timeout_seconds": 600
+    },
+    {
+      "id": "seq-gap-accepted",
+      "claim": "C27",
+      "file": "flow.go",
+      "find": "\tif seq != g.want {\n\t\treturn errorf(\n\t\t\tconnect.CodeDataLoss,\n\t\t\t\"sequence gap: want %d, received %d\",\n\t\t\tg.want,\n\t\t\tseq,\n\t\t)\n\t}\n",
+      "replace": "",
+      "test": "go test -race -count=1 -run '^(TestClientRejectsSequenceFaults|TestServerRejectsSequenceGap)$' .",
+      "description": "丢弃序号门禁，丢帧/重复/乱序都被当成正常的下一条消息，调用既不终止也不报 DataLoss",
+      "timeout_seconds": 600
+    },
+    {
+      "id": "silence-is-internal",
+      "claim": "C28",
+      "file": "client_stream.go",
+      "find": "\ts.abort(errorf(\n\t\tconnect.CodeUnavailable,\n\t\t\"server sent no frame for %v\",\n\t\ts.opts.keepaliveTimeout,\n\t))\n",
+      "replace": "\ts.abort(errorf(\n\t\tconnect.CodeInternal,\n\t\t\"server sent no frame for %v\",\n\t\ts.opts.keepaliveTimeout,\n\t))\n",
+      "test": "go test -race -count=1 -run '^(TestServerExitsBeforeReady|TestCommittedButServerCrash)$' .",
+      "description": "对端沉默超时被映射成 Internal 而不是 Unavailable，调用方失去「结果不确定」这一唯一信号",
+      "timeout_seconds": 600
+    },
+    {
+      "id": "queue-group-ignored",
+      "claim": "C29",
+      "file": "subject.go",
+      "find": "\treturn base + \"-\" + service\n",
+      "replace": "\treturn \"\"\n",
+      "test": "go test -race -count=1 -run '^(TestWithQueueGroupNamesTheMountedGroup|TestQueueGroupBalancesUnaryCalls)$' .",
+      "description": "队列组名被清空，同组实例退化成各自订阅：一次一元调用被每个实例各执行一次，分摊与 ServerInfo.QueueGroup 同时失真",
+      "timeout_seconds": 900
+    },
+    {
+      "id": "codec-names-per-call",
+      "claim": "C32",
+      "file": "connectnats.go",
+      "find": "func (o *options) codecNames() []string {\n\treturn o.codecList\n}\n",
+      "replace": "func (o *options) codecNames() []string {\n\tnames := make([]string, 0, len(o.codecs))\n\tfor _, codec := range o.codecs {\n\t\tnames = append(names, codec.Name())\n\t}\n\treturn names\n}\n",
+      "test": "go test -race -count=1 -run '^TestCodecNamesAreCached$' .",
+      "description": "每个一元请求与每个 open 帧重新构造 codec 名切片（N10 回归）",
+      "timeout_seconds": 600
+    },
+    {
+      "id": "end-max-payload-no-retry",
+      "claim": "C32",
+      "file": "server_stream.go",
+      "find": "\tif errors.Is(publishErr, nats.ErrMaxPayload) {\n\t\t// encodeEndStream sizes the payload alone, but nats.go rejects on the\n\t\t// payload plus the serialized headers. The trailer is the only optional\n\t\t// part left, so retry once with the code-only payload: the caller can\n\t\t// still branch on the code instead of waiting for its deadline.\n\t\tpublishErr = s.publishRawLocked(s.respInbox, frame, minimalEndPayload(err))\n\t}\n",
+      "replace": "",
+      "test": "go test -race -count=1 -run '^TestEndPublishRetriesWithoutTrailerOnMaxPayload$' .",
+      "description": "end 帧在 payload+header 超限后不重试，对端收不到终态只能等 deadline",
+      "timeout_seconds": 600
+    },
+    {
+      "id": "unary-status-no-retry",
+      "claim": "C32",
+      "file": "unary_server.go",
+      "find": "\tpublishErr := c.publishStatusMessage(err, true)\n\tif errors.Is(publishErr, nats.ErrMaxPayload) {\n\t\tpublishErr = c.publishStatusMessage(err, false)\n\t}\n\treturn publishErr\n",
+      "replace": "\treturn c.publishStatusMessage(err, true)\n",
+      "test": "go test -race -count=1 -run '^TestUnaryStatusRetriesWithoutMetadataOnMaxPayload$' .",
+      "description": "一元状态在 metadata/trailer 超限后不重试，调用方收不到 code 只能等 deadline",
+      "timeout_seconds": 600
+    },
+    {
+      "id": "unary-send-no-retry",
+      "claim": "C32",
+      "file": "unary_server.go",
+      "find": "\tpublishErr := c.publishResponse(header, payload)\n\tif errors.Is(publishErr, nats.ErrMaxPayload) {\n\t\t// The response body is mandatory; response metadata and trailers are\n\t\t// not. Retry once without them so the caller still gets the message.\n\t\theader = map[string][]string{}\n\t\theader[headerContentEncoding] = c.opts.codingValue(c.responseCoding)\n\t\tif stats.CompressedSize > 0 {\n\t\t\tsetHeaderBool(header, headerCompressed, true)\n\t\t}\n\t\tpublishErr = c.publishResponse(header, payload)\n\t}\n",
+      "replace": "\tpublishErr := c.publishResponse(header, payload)\n",
+      "test": "go test -race -count=1 -run '^TestUnarySendRetriesWithoutTrailersOnMaxPayload$' .",
+      "description": "一元成功响应在 trailer 超限后不重试，正文与响应一起丢失",
+      "timeout_seconds": 600
+    },
+    {
+      "id": "unary-reject-no-retry",
+      "claim": "C33",
+      "file": "unary_server.go",
+      "find": "\tif errors.Is(pubErr, nats.ErrMaxPayload) {\n\t\t// encodeEndStream sizes the payload alone, but nats.go rejects on the\n\t\t// payload plus the serialized headers. Drop the message header and\n\t\t// retry once so the caller can still branch on the code.\n\t\tpubErr = s.publishRejection(reply, final, false)\n\t}\n",
+      "replace": "",
+      "test": "go test -race -count=1 -run '^TestUnaryRejectRetriesOnMaxPayload$' .",
+      "description": "一元拒绝在 payload+header 超限后不重试：调用方收不到 code，只能等 deadline",
+      "timeout_seconds": 600
+    }
+  ],
+  "mutation_policy": {
+    "max_escape_rate": 0,
+    "min_valid_mutants": 49
+  },
+  "claims": [
+    {
+      "id": "C1",
+      "statement": "gofmt、go vet 与 golangci-lint 在提交树上无输出、无 issue。",
+      "tests": [
+        "gofmt -l .",
+        "go vet ./...",
+        "golangci-lint run ./..."
+      ],
+      "note": "静态卫生只能证明工具没有发现已知模式，不证明逻辑正确。"
+    },
+    {
+      "id": "C2",
+      "statement": "全量 -race 测试通过，且 goleak、堆/fd 检查与进程内 broker 注册表在同一轮测试中未报告泄漏。",
+      "tests": [
+        "TestMain",
+        "internal/testgate",
+        "internal/natstest"
+      ],
+      "note": "泄漏检查覆盖测试进程内的 goroutine、堆增长、fd 增长与未关闭的监听端口。"
+    },
+    {
+      "id": "C3",
+      "statement": "已建立的终止原因不被 Shutdown 覆盖；无论交错顺序，end 帧与一元状态各至多一条。",
+      "tests": [
+        "TestShutdownKeepsPeerCanceledOutcome",
+        "TestShutdownKeepsEstablishedStreamReason",
+        "TestShutdownKeepsFirstUnaryStatus",
+        "TestTerminationMatrix"
+      ],
+      "note": "用例强制交错，不以 sleep 或重试换取通过；旧守卫被复原后对应单元格稳定失败。"
+    },
+    {
+      "id": "C4",
+      "statement": "缺失、不可解析或不支持的协议版本按文档错误码拒绝，帧与单消息形态不互相回退，且两种形态对同一信封 header 给出同一错误码与文案。",
+      "tests": [
+        "TestValidateOpenFailures",
+        "TestUnaryRejectsInvalidRequests",
+        "TestEnvelopeValidationMatchesBothForms",
+        "TestServerEarlyTermination",
+        "TestParseFrame"
+      ],
+      "note": "错误码映射属于线协议契约；新增版本必须同时修改协议文档与这些用例。"
+    },
+    {
+      "id": "C5",
+      "statement": "伪造的请求/响应 inbox、未知或跨服务取消、窄 ACL 权限均按文档行为拒绝或忽略。",
+      "tests": [
+        "TestServerIgnoresInjectedRequestInbox",
+        "TestServerInjectedReplyInboxIsSilent",
+        "TestCancelUnknownStreamIDIsIgnored",
+        "TestCancelOtherServiceDoesNotCancelCall",
+        "TestCancelSameAccountCanForgeLiveStreamID",
+        "TestACLNarrowPermissionsCarryEveryStreamType",
+        "TestACLPermissionGaps"
+      ],
+      "note": "取消不绑定调用者身份；可信边界是 NATS 账号与 ACL。"
+    },
+    {
+      "id": "C6",
+      "statement": "govulncheck 未发现被调用代码中的已知漏洞。",
+      "tests": [
+        "govulncheck ./..."
+      ],
+      "note": "只覆盖扫描时点的漏洞数据库与可达调用；未知漏洞与供应链投毒不在证明范围内。"
+    },
+    {
+      "id": "C7",
+      "statement": "三个网络入口（服务端请求池、客户端响应池、服务取消子树）对未知 token 只做查表：注入的 token 不进入任何注册表、不新增常驻 goroutine，注入后合法一元与流式调用仍成功。",
+      "tests": [
+        "TestUnknownTokensDoNotGrowRegistries"
+      ],
+      "note": "只证明单机进程内三张表对未知 token 的读路径；不覆盖跨账号 ACL 之外的拒绝策略，也不证明 token 永不被持有。"
+    },
+    {
+      "id": "C8",
+      "statement": "服务端同时在飞的调用数不超过 maxConcurrent：超出者立即 ResourceExhausted 而不排队，一元与帧式共用一个信号量，触发路径不把注册表推过上限。",
+      "tests": [
+        "TestRegistryNeverExceedsMaxConcurrent"
+      ],
+      "note": "只覆盖进程内服务端信号量；跨副本的总并发、队列与客户端重试不在证明范围内。"
+    },
+    {
+      "id": "C9",
+      "statement": "Shutdown 在 ctx 到期时返回 DeadlineExceeded，并记录残留的 streams、unary_calls、cancel_routes 数；忽略 ctx 的 handler 释放后注册表归零，再次 Shutdown 返回 nil。",
+      "tests": [
+        "TestShutdownTimeoutLogsResidualCalls"
+      ],
+      "note": "只覆盖单机进程内的残留计数；三个计数按顺序读取、不是原子快照，也不证明 handler 最终一定会返回。"
+    },
+    {
+      "id": "C10",
+      "statement": "keepalive 的误伤边界是「整整一个 timeout 收不到任何帧」：空闲流靠 ping 续命，20 个 interval 不会被判死；单侧 WithKeepalive(0,0) 时开启侧仍会按 timeout 判死健康流；配置校验要求 timeout ≥ 2×interval，30s/31s 被拒。",
+      "tests": [
+        "TestKeepaliveIdleStreamSurvivesManyIntervals",
+        "TestKeepaliveOneSidedDisableKillsTheEnabledSide",
+        "TestKeepaliveValidatesOptions"
+      ],
+      "note": "只覆盖单机 loopback 上的时序；不证明真实网络抖动、进程挂起或跨主机的判定边界，也不提供运行期检测单侧关闭的手段（协议无保活能力位）。"
+    },
+    {
+      "id": "C13",
+      "statement": "Transport 的 procedure→open subject 缓存条目不超过 4096：10⁴ 个不同 procedure 后条目 ≤ 4096，超限的 procedure 仍解析出正确 subject，满缓存下正常一元调用仍成功。",
+      "tests": [
+        "TestProcedureCacheIsBounded"
+      ],
+      "note": "只覆盖单个 Transport 进程内的缓存基数与本地调用路径；不证明内存占用，也不覆盖跨 Transport 的总量。"
+    },
+    {
+      "id": "C14",
+      "statement": "§4.5 发布的字节包络（窗口 16 × 1 MiB、1024 并发 → 16 GiB 帧式 / 1 GiB 一元与响应池）由测试锁定：任一默认值改动都会让 TestByteEnvelopeSentinel 失败，强制同步重算审计与部署反算表。",
+      "tests": [
+        "TestByteEnvelopeSentinel"
+      ],
+      "note": "只锁公式与默认值的乘积；有效接收上限按 NATS 默认 max_payload=1 MiB 计算，调大服务端 max_payload 或显式设置 WithReadMaxBytes 后不再适用。"
+    },
+    {
+      "id": "C15",
+      "statement": "WithUnaryDeadlineRequired() 开启后，缺 deadline 的一元调用在客户端入口被拒（InvalidArgument）且不占用路由或并发名额；同一 Transport 上带 deadline 的调用仍成功。默认关闭时，无 deadline 且服务端会响应的调用不受影响。",
+      "tests": [
+        "TestUnaryDeadlineRequired",
+        "TestUnaryDeadlineOptionalByDefault"
+      ],
+      "note": "只覆盖客户端入口的配置检查；不证明服务端会拒绝绕过检查的调用，也不改变流式调用的 keepalive 兜底。"
+    },
+    {
+      "id": "C11",
+      "statement": "同一个活跃 streamID 的第二个一元调用被拒绝（InvalidArgument）且不覆盖已有取消路由：先到调用的取消仍可达，注册表始终只有 1 条，结束后归零。",
+      "tests": [
+        "TestUnaryStreamIDCollisionIsRejected"
+      ],
+      "note": "只覆盖单个服务实例内的 cancelRoutes；不同副本不共享该表，跨副本同名 streamID 不在证明范围内。"
+    },
+    {
+      "id": "C12",
+      "statement": "客户端两条构造函数在 attach 之后、返回之前的指标回调 panic 时释放路由与并发名额，StreamEnded 与 StreamStarted 配对，Close 仍能返回，且 panic 原样传给调用方。",
+      "tests": [
+        "TestMetricsPanicDuringConstructionReleasesTheSlot"
+      ],
+      "note": "只覆盖客户端构造函数里的 StreamStarted；服务端指标回调 panic 仍在进程 range 之外，不覆盖其它回调（Ready/Ended/CreditBlocked）中的 panic。"
+    },
+    {
+      "id": "C16",
+      "statement": "终结路径是一次性的：StreamEnded 每个流恰好回调一次且回调内可安全调用 Close()；一元调用在 Send 与 Shutdown 竞争时至多发布一条响应；失败的编码或发布不消耗发送序号，重试不会被对端判为 DataLoss。",
+      "tests": [
+        "TestStreamEndedCallbackMayClose",
+        "TestUnaryStreamEndedCallbackMayClose",
+        "TestUnaryAbortWhileSendingSkipsPublish",
+        "TestUnarySendAbortRaceExactlyOneResponse",
+        "TestServerSendSeqNotConsumedOnHeaderEncodeFailure",
+        "TestClientSendSeqNotConsumedOnPublishFailure"
+      ],
+      "note": "只覆盖进程内 loopback 的交错与注入失败；不证明回调本身不阻塞其他流，也不覆盖真实网络重连后的序号语义。"
+    },
+    {
+      "id": "C17",
+      "statement": "Mount 期间的并发 open 不触发共享字段的数据竞争：opts 在第一个可投递的订阅之前定稿，请求池先于方法订阅建立，subs 与 poolSub 的读写都在 service.mu 下；procedure 缓存的准入串行化，同名并发查找只计数一次，缓存条目与计数器同时不超过 4096；opening 阶段取消立即归还并发名额，maxConcurrent=1 时紧接着的下一次调用不被 ResourceExhausted 拒绝。",
+      "tests": [
+        "TestMountConcurrentOpenRace",
+        "TestSubjectCacheConcurrentBound",
+        "TestOpeningCancelReleasesSlot",
+        "TestMountGroupsProceduresByService"
+      ],
+      "note": "只覆盖单机 loopback 的并发交错；不证明 NATS 服务器处理 SUB 的顺序，也不覆盖跨副本的配额总量。"
+    },
+    {
+      "id": "C18",
+      "statement": "所有对端可见的标识都由 randomToken()（crypto/rand.Text()，128 位 CSPRNG、26 个 base32 字符）生成：服务端 routeToken、实例 token、客户端 streamID、每 Transport 的池前缀，以及 micro discovery 的实例 id。任意两个样本不共享 12 字符前缀（旧 nuid 的「共享前缀 + 递增步长」形状会立即失败）；micro id 与路由 token 不同源、不出现在池前缀里；CSPRNG 失败直接 panic 而不是降级。",
+      "tests": [
+        "TestTokenShape",
+        "TestTokenNoCollision",
+        "TestTokensNotPredictableFromSamples",
+        "TestMicroIDIsNotARoutingToken"
+      ],
+      "note": "行为测试无法证明不可预测性，只能判定旧的共享前缀形状与调用点回归；token.go 的 randomToken 实现由 gate token-random 与源码审查锚定。"
+    },
+    {
+      "id": "C19",
+      "statement": "credit 只在对应出站帧发布成功之后才记为已告知：发布失败时 lastCredited 不推进、outstanding 保持，由后续帧补带同一累计值；window > 0 时每个 ping 都携带当前累计 Connect-Consumed（即使该值此前已告知），window == 0 时不携带。因此一次发布失败不会让本地已消费的消息在窗口上永久消失。任何一侧收到超过本侧在该方向已发布 msg 条数的 Connect-Consumed 都按 DataLoss 终止，因此伪造 credit 既不能把发送窗口撑成负数，也不能在没有新发送时无限刷新服务端 idle。",
+      "tests": [
+        "TestCreditDueStaysOutstandingUntilMarked",
+        "TestFailedPublishKeepsCreditOutstanding",
+        "TestPingCarriesConsumedWhenWindowLimited",
+        "TestServerPingCarriesConsumedWhenWindowLimited",
+        "TestSendWindowRejectsCreditBeyondSent",
+        "TestFlowControlClientRejectsCreditBeyondSent",
+        "TestServerRejectsCreditBeyondSent"
+      ],
+      "note": "没有真实网络丢帧注入点（*nats.Conn 是具体类型，无 publish 钩子）；证明的是「失败不记账 + 下一帧/下一个 ping 补带同一值」，网络上丢失的恢复由 ping 无条件携带的报文形状保证，未做端到端丢帧验证。"
+    },
+    {
+      "id": "C20",
+      "statement": "入站边界在进入状态机前被收紧：客户端用自己配置的 inboxPrefix 校验 ready.reqInbox，伪造的前缀外 subject 以 Internal 终止；Connect-Window 不超过 2^31-1、Connect-Timeout-Ms 不超过 MaxInt64/1ms，超界在 open/一元请求上返回 InvalidArgument、在 ready 上返回 Internal；一元成功路径与错误路径同样校验 Reply；一元 Receive 取走请求后释放请求体；Metrics 运行期回调的 panic 被恢复、记 ERROR 并计数，客户端构造期的 StreamStarted 仍清理后原样抛出；end 之后的迟到帧被丢弃且不推进窗口/pending；headers/end 发布失败记 WARN 并计数；micro 发现回复拒绝通配符与 $ 根命名空间。",
+      "tests": [
+        "TestClientRejectsReadyOutsideInboxPrefix",
+        "TestEnvelopeValidationMatchesBothForms",
+        "TestValidateReadyRejectsBadRequestSubject",
+        "TestValidateReadyRejectsWindowAboveLimit",
+        "TestValidateOpenFailures",
+        "TestUnaryTimeoutAboveLimitIsRejected",
+        "TestUnaryRejectsWildcardReplyInbox",
+        "TestUnaryReceiveClearsRequestPayload",
+        "TestCallbackPanicIsContained",
+        "TestCallbackPanicInStreamEndedIsContained",
+        "TestLateFrameAfterEndIsDropped",
+        "TestEndPublishFailureIsLoggedAndCounted",
+        "TestMicroReplyInSystemNamespaceIsDropped"
+      ],
+      "note": "全部是单机 loopback 与进程内 NATS；回调 panic 隔离只覆盖 Metrics hook，不覆盖 handler panic 或库自身 panic；micro 过滤是结构边界，不替代 NATS ACL；未对恶意 NATS 服务器或真实网络分区做验证。"
+    },
+    {
+      "id": "C21",
+      "statement": "服务端可以对帧式调用加上界且默认不改行为：WithMaxCallDuration 把 handler ctx 收紧到 min(客户端 deadline, 配置值)，调用方收到 DeadlineExceeded；WithStreamIdleTimeout 在任一方向的数据帧或 credit 到来时续期，只发 ping 的流在 idle 超时内被以 DeadlineExceeded 结束，而持续消费响应、返回 credit 的流与无限窗口下持续发数据的流都不会被误杀。两个选项默认关闭、仅服务端生效；负值在构造时被拒。",
+      "tests": [
+        "TestLifetimeOptionsValidate",
+        "TestMaxCallDurationTruncatesStream",
+        "TestStreamIdleTimeoutReapsPingOnlyStream",
+        "TestStreamIdleTimeoutCountsCreditAsProgress",
+        "TestStreamIdleTimeoutCountsServerSends"
+      ],
+      "note": "只覆盖单机 loopback 与固定小超时；不证明真实网络抖动下的误杀率，也不覆盖跨副本各自计时的一致性。"
+    },
+    {
+      "id": "C22",
+      "statement": "存活判定与一元预算不留自证盲区：keepalive 的 ping 因发送锁被占而延迟时不推进发送时钟、不判死，并在一个远短于 interval 的退避内重试，因此只接收、不主动出帧的一侧仍会在对端 timeout 内发出自己的 ping；重复同一累计值的 credit 不算空闲进展，只有前进的 Connect-Consumed 才续期 WithStreamIdleTimeout；WithMaxCallDuration 同样收紧一元调用的 handler ctx（客户端没带 Connect-Timeout-Ms 也套用）；空闲超时发出的 end 帧发布失败记 WARN 并计数；Service 的关闭标志以原子读取，dispatch 入口不为此取服务锁。",
+      "tests": [
+        "TestKeepalivePingSkipsBlockedSender",
+        "TestKeepaliveDeferredPingReschedulesSoon",
+        "TestStreamIdleTimeoutIgnoresRepeatedCredit",
+        "TestUnaryMaxCallDurationAppliesWithoutClientTimeout",
+        "TestIdleEndPublishFailureIsLoggedAndCounted"
+      ],
+      "note": "只覆盖单机 loopback 的调度顺序；短退避的 interval/4、1s 上限与 10ms 下限是经验值，不证明极端锁争用下 ping 一定能在对端 timeout 内发出；idle 只拒绝重复同一累计值的 credit，超过本侧已发送数的 Connect-Consumed 会按 DataLoss 终止，剩余盲区是「确认收到但不处理」的合法 credit（协议无法验证），仍需 WithMaxCallDuration 兜底；原子化只去掉一处锁争用，不改变 Shutdown 语义。"
+    },
+    {
+      "id": "C23",
+      "statement": "客户端只在首个响应消息之前接受响应元数据：ready、headers 帧与首个 msg 可以携带 Connect-Res-* 并合并进 CallInfo.ResponseHeader，首个 msg 之后到达的元数据（独立的 headers 帧，或 msg 帧上的 Connect-Res-*）以 Internal 结束调用；累计元数据以 WithHeaderMaxBytes 为总预算，超限以 ResourceExhausted 结束。因此调用方拿到首个响应后读 ResponseHeader 不会与 reader 的写入并发，符合 connect 的「响应到达后读取一次」契约。",
+      "tests": [
+        "TestClientSealsResponseMetadataAfterFirstMessage",
+        "TestClientBoundsResponseMetadata"
+      ],
+      "note": "只覆盖单机 loopback 与固定小预算；不覆盖第三方服务端在首帧后继续发送元数据的兼容性——协议 v1 收紧后那已定义为协议错误；也不覆盖 map 之外的结构（如 trailer）的大小。"
+    },
+    {
+      "id": "C24",
+      "statement": "帧式结束载荷与协议错误日志都有硬边界：end 的 trailer 键按 header 名规则校验，非 token 键被丢弃而不是进入 CallInfo.ResponseTrailer（与一元路径一致），值仍拒绝 CR/LF/NUL；被拒 open 的协议错误日志对 stream/procedure/subject 各封顶 256 字节、error 封顶 1 KiB 并带截断标记，1 MiB 的 procedure 不会产生超长日志行。",
+      "tests": [
+        "TestEndStreamDropsInvalidTrailerKeys",
+        "TestProtocolErrorLogIsBounded"
+      ],
+      "note": "截断只约束日志行长度，不改变错误码或对端收到的状态；trailer 键校验只覆盖帧式 end 载荷，一元路径原本就走 canonicalHeaderName。"
+    },
+    {
+      "id": "C25",
+      "statement": "两端状态机在任意锁内快照上满足既定等式与蕴含：本地终止清空队列、只有对端 end 保留队列；流未被本地终止时 received−dequeued 等于队列长度；lastCredited ≤ dequeued ≤ received；cancelSent 只出现在已打开且已 ready 的流上；aborted 必有终止原因；rxCardinalityDone 只出现在一元请求上；发送在飞量不超过窗口；pendingBytes 与队列实际字节一致。",
+      "tests": [
+        "TestClientInvariantsAcrossTerminationPaths",
+        "TestClientInvariantsUnderConcurrentTermination",
+        "TestServerInvariantsAcrossTerminationPaths",
+        "TestServerInvariantsWhenDrainingRequests"
+      ],
+      "note": "只覆盖单机 loopback 与用例驱动到的交错；本地终止不回滚 recv 计数、失败路径的 end 不先 flush headers 是刻意偏差，不在断言内；不变量不证明协议合规，也不查 goroutine/堆泄漏（由 goleak 与 testgate 负责）。"
+    },
+    {
+      "id": "C26",
+      "statement": "WithReadMaxBytes 约束解压后大小：压缩帧即使在线路上远小于限制，解压后超过限制仍以 ResourceExhausted 拒绝；恰好等于限制的消息被接受；限制为 0 时不设上限；压缩帧没有解压器或解压失败按 Internal。一元与帧式两条路径共用 decompressMessage，两端各有一元用例，帧式路径另有用例。",
+      "tests": [
+        "TestDecompressMessageBounds",
+        "TestServerRejectsCompressedRequestOverReadLimit",
+        "TestClientRejectsCompressedResponseOverReadLimit",
+        "TestServerRejectsCompressedStreamMessageOverReadLimit"
+      ],
+      "note": "io.LimitReader 只削峰值内存，不改变可观察结果（后置检查仍会拒绝），因此不为它设变异；默认限制与 max_payload 的乘积关系见 C14，本条不重复。只覆盖单机 loopback 与进程内 broker。"
+    },
+    {
+      "id": "C27",
+      "statement": "序号缺口按 DataLoss 终止：客户端在响应方向上收到的 msg 帧序号不等于期望值（丢帧、重复、乱序）时，以 DataLoss 终止调用并丢弃已入队消息，Receive 返回同一错误；服务端在请求方向上遇到同样情况时，释放 handler 的 Receive 并在 end 帧回传 DataLoss。两个方向都不把缺口当成正常结束或静默丢帧。",
+      "tests": [
+        "TestClientRejectsSequenceFaults",
+        "TestServerRejectsSequenceGap"
+      ],
+      "note": "只覆盖单机 loopback 与脚本化对端的指定交错；不覆盖 subscription.Dropped()>0 的池级丢帧（由 C20 的 nextPoolDrop 用例负责），也不证明重传（v1 无重传）。"
+    },
+    {
+      "id": "C28",
+      "statement": "服务实例在 ready 之前消失，或在 handler 提交副作用后断开 NATS 连接时，客户端在 keepalive timeout 内以 Unavailable 结束调用，而不是无限期阻塞或把沉默映射成 Internal。两条路径都没有可用的 end 帧，Unavailable 是唯一信号，因此调用方不能把它当作「没有执行」。",
+      "tests": [
+        "TestServerExitsBeforeReady",
+        "TestCommittedButServerCrash"
+      ],
+      "note": "只覆盖进程内 broker 与客户端 keepalive 超时路径；不覆盖真实网络分区、跨机器 route/leaf，也不证明 Unavailable 时业务一定执行或一定未执行（这正是声明本身要表达的）。"
+    },
+    {
+      "id": "C29",
+      "statement": "队列组语义按文档生效：WithQueueGroup 的值成为 ServerInfo.QueueGroup 的基名（追加服务 token，使同一组内不同服务不共享订阅）；同一组内的实例分摊一元调用，每个调用只在一个实例上执行；不同组的实例各自收到一份请求并各执行一次，调用方仍只拿到一个响应；帧式调用只有在 open 帧上分摊，之后粘在接单实例。",
+      "tests": [
+        "TestWithQueueGroupNamesTheMountedGroup",
+        "TestDistinctQueueGroupsEachReceiveTheCall",
+        "TestQueueGroupBalancesUnaryCalls",
+        "TestQueueGroupPinsBidiToAcceptedInstance"
+      ],
+      "note": "只覆盖进程内 NATS 与显式订阅的组名；不覆盖真实集群的队列组成员变化、ACL 对组名的限制或跨账号队列组。"
+    },
+    {
+      "id": "C30",
+      "statement": "工具模块自检与 dogfood 同时成立：`tools/` 的三条 analyzer 在各自的 fixture 包上用 analysistest 钉住正反例，`go vet ./...` 与 `golangci-lint run ./...` 无告警；用该模块构建出的 `connectnats-vet` 反过来检查库与 `example/` 时零输出。",
+      "tests": [
+        "TestHandlerContext",
+        "TestStreamClose",
+        "TestUnaryContext",
+        "go vet -vettool=connectnats-vet ./..."
+      ],
+      "note": "只证明规则在 fixture 形状与库自身的代码上不误报；不证明第三方代码不会触发误报，也不覆盖规则刻意放过的路径（命名函数 handler、跨 goroutine 或结构体字段的所有权转移、来自函数返回值的 ctx）。"
+    },
+    {
+      "id": "C31",
+      "statement": "样例是独立模块 `example/`（自带 `go.mod`，`replace` 指回本仓库），因此 OpenTelemetry 与 `otelconnect` 不进入库的依赖图；样例本身仍可独立 `go build`/`go vet`/`go test -race`/`golangci-lint`，并在 `connectnats-vet` 下零告警。",
+      "tests": [
+        "go build ./... (example)",
+        "go vet ./... (example)",
+        "TestMain (example/otel)",
+        "TestMain (example/server)",
+        "go vet -vettool=connectnats-vet ./... (example)"
+      ],
+      "note": "只证明样例模块在本机工具链与被替换的 checkout 上可独立构建与测试；不证明样例的 NATS/OTel 配置在用户机器上正确，也不覆盖 `go install` 一个还没有 tag 的嵌套模块。"
+    },
+    {
+      "id": "C32",
+      "statement": "发布预算按 NATS 的 `len(data)+len(headers)` 计，而不只是 payload：end 帧、一元状态与一元成功响应在首次发布报 `ErrMaxPayload` 时各降级重试一次——end 与状态保留原 `error.code` 并丢掉 metadata/message，成功响应丢掉 metadata/trailer 但保住正文；codec 名由 `newOptions` 构造一次，一元请求与 open 帧共用同一只读切片，不再每请求分配。",
+      "tests": [
+        "TestCodecNamesAreCached",
+        "TestEndPublishRetriesWithoutTrailerOnMaxPayload",
+        "TestUnaryStatusRetriesWithoutMetadataOnMaxPayload",
+        "TestUnarySendRetriesWithoutTrailersOnMaxPayload"
+      ],
+      "note": "只覆盖单机 loopback 与缩小后的 `max_payload`；重试只有一次，若 code-only 载荷仍放不下（`max_payload` 小于约 30 字节）仍会发布失败并计数；不证明对端在降级后一定能区分「trailer 被丢」与「服务端没写 trailer」。"
+    },
+    {
+      "id": "C33",
+      "statement": "被拒绝的一元请求（协议校验、预算、并发、关停、未知方法）在首次发布报 `ErrMaxPayload` 时用 code-only 正文与 code-only header 重试一次：保留 `error.code`，丢弃 message 与 details；仍放不下时记 WARN + 计数，调用方只能等到 deadline。",
+      "tests": [
+        "TestUnaryRejectRetriesOnMaxPayload"
+      ],
+      "note": "用长 procedure 让拒绝文案本身超过预算；只覆盖 payload+header 超限这一种情形，`max_payload` 小到连 code-only 都放不下时行为与之前一致。"
+    }
+  ],
+  "limitations": [
+    "只在单机 loopback 与进程内 NATS 上验证；route/leaf、跨机器网络分区、真实集群下的终止交错未验证。",
+    "变异测试是抽样，不是穷举；未被变异覆盖的路径仍可能有测试自证盲区。",
+    "性能基准仅作观察，不构成容量、跨机器或生产环境承诺。",
+    "证据由本机工具链生成；manifest 与日志的 SHA-256 只能证明内容未被无意修改，不能替代签名或第三方独立复现。",
+    "依赖漏洞扫描只覆盖 govulncheck 数据库在运行时的可达调用，不覆盖构建链、镜像与运行时配置。"
+  ]
+}

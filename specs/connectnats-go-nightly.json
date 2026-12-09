@@ -1,0 +1,263 @@
+{
+  "schema": 1,
+  "name": "connectnats-go-nightly",
+  "module_dir": "../../connectnats-go",
+  "runner": {
+    "kind": "wsl",
+    "distro": "Ubuntu",
+    "env": {
+      "CGO_ENABLED": "1",
+      "GOMODCACHE": "${GOMODCACHE}",
+      "TRUSTLAB_NATS_SERVER": "/tmp/trustlab-bin/nats-server"
+    }
+  },
+  "support_files": [
+    "../scripts/cluster-gate.sh",
+    "../scripts/repeat-gate.sh",
+    "../scripts/fuzz-gate.sh",
+    "../scripts/repro-gate.sh",
+    "../scripts/netem-gate.sh",
+    "../scripts/netem-inner.sh"
+  ],
+  "probes": [
+    { "name": "go", "command": "go version" },
+    { "name": "git", "command": "git --version" },
+    { "name": "unshare", "command": "unshare --version" },
+    { "name": "tc", "command": "tc -V" },
+    { "name": "nats-server", "command": "\"$TRUSTLAB_NATS_SERVER\" --version 2>/dev/null || echo not-installed" }
+  ],
+  "gates": [
+    {
+      "id": "cluster",
+      "claim": "N1",
+      "command": "bash ../trustlab/scripts/cluster-gate.sh",
+      "timeout_seconds": 1800,
+      "expect": { "exit_code": 0, "output_contains": "cluster-gate=ok", "output_excludes": ["no tests to run", "no test files", "no fuzz tests to fuzz"] }
+    },
+    {
+      "id": "repeat",
+      "claim": "N2",
+      "command": "bash ../trustlab/scripts/repeat-gate.sh",
+      "timeout_seconds": 1800,
+      "expect": { "exit_code": 0, "output_contains": "repeat-gate=ok", "output_excludes": ["no tests to run", "no test files", "no fuzz tests to fuzz"] }
+    },
+    {
+      "id": "fuzz",
+      "claim": "N3",
+      "command": "bash ../trustlab/scripts/fuzz-gate.sh",
+      "timeout_seconds": 1500,
+      "expect": { "exit_code": 0, "output_contains": "fuzz-gate=ok", "output_excludes": ["no tests to run", "no test files", "no fuzz tests to fuzz"] }
+    },
+    {
+      "id": "repro",
+      "claim": "N4",
+      "command": "bash ../trustlab/scripts/repro-gate.sh",
+      "timeout_seconds": 900,
+      "expect": { "exit_code": 0, "output_contains": "repro-gate=ok", "output_excludes": ["no tests to run", "no test files", "no fuzz tests to fuzz"] }
+    },
+    {
+      "id": "netem",
+      "claim": "N5",
+      "command": "bash ../trustlab/scripts/netem-gate.sh",
+      "timeout_seconds": 1500,
+      "expect": { "exit_code": 0, "output_contains": "netem-gate=ok", "output_excludes": ["no tests to run", "no test files", "no fuzz tests to fuzz"] }
+    },
+    {
+      "id": "termination",
+      "claim": "C3",
+      "command": "go test -race -count=1 -run '^(TestShutdownKeepsPeerCanceledOutcome|TestShutdownKeepsEstablishedStreamReason|TestShutdownKeepsFirstUnaryStatus|TestTerminationMatrix)$' .",
+      "timeout_seconds": 600,
+      "expect": { "exit_code": 0, "output_excludes": ["no tests to run", "no test files", "no fuzz tests to fuzz"] }
+    },
+    {
+      "id": "protocol",
+      "claim": "C4",
+      "command": "go test -race -count=1 -run '^(TestValidateOpenFailures|TestUnaryRejectsInvalidRequests|TestEnvelopeValidationMatchesBothForms|TestServerEarlyTermination|TestParseFrame)$' .",
+      "timeout_seconds": 600,
+      "expect": { "exit_code": 0, "output_excludes": ["no tests to run", "no test files", "no fuzz tests to fuzz"] }
+    },
+    {
+      "id": "state-invariants",
+      "claim": "C25",
+      "command": "go test -race -count=1 -run '^(TestClientInvariantsAcrossTerminationPaths|TestClientInvariantsUnderConcurrentTermination|TestServerInvariantsAcrossTerminationPaths|TestServerInvariantsWhenDrainingRequests)$' .",
+      "timeout_seconds": 900,
+      "expect": { "exit_code": 0, "output_excludes": ["no tests to run", "no test files", "no fuzz tests to fuzz"] }
+    }
+  ],
+  "mutations": [
+    {
+      "id": "stream-abort-guard",
+      "claim": "C3",
+      "file": "server_stream.go",
+      "find": "func (s *serverStream) abortWith(err *connect.Error) {\n\ts.mu.Lock()\n\tif s.finished || s.endSent || s.terminating != nil {\n",
+      "replace": "func (s *serverStream) abortWith(err *connect.Error) {\n\ts.mu.Lock()\n\tif s.finished || s.endSent {\n",
+      "test": "go test -race -count=1 -run '^TestShutdownKeepsEstablishedStreamReason$' .",
+      "description": "Shutdown 覆盖已建立的终止原因（帧）",
+      "timeout_seconds": 600
+    },
+    {
+      "id": "stream-finalize-protocol-override",
+      "claim": "C3",
+      "file": "server_stream.go",
+      "find": "\t\t\tfinal := scrubHandlerError(handlerErr)\n\t\t\tif s.terminating != nil {\n",
+      "replace": "\t\t\tfinal := scrubHandlerError(handlerErr)\n\t\t\tif false && s.terminating != nil {\n",
+      "test": "go test -race -count=1 -run '^TestShutdownKeepsEstablishedStreamReason$' .",
+      "description": "协议错误已建立时，finalize 改用 handler 错误发 end",
+      "timeout_seconds": 600
+    },
+    {
+      "id": "unary-abort-guard",
+      "claim": "C3",
+      "file": "unary_server.go",
+      "find": "func (c *serverUnaryCall) abortWith(err *connect.Error) {\n\tc.mu.Lock()\n\tif c.sent || c.aborted || c.peerCanceled || c.finishing {\n",
+      "replace": "func (c *serverUnaryCall) abortWith(err *connect.Error) {\n\tc.mu.Lock()\n\tif c.sent || c.aborted {\n",
+      "test": "go test -race -count=1 -run '^TestShutdownKeepsFirstUnaryStatus$' .",
+      "description": "Shutdown 覆盖对端取消或已发布状态（一元）",
+      "timeout_seconds": 600
+    },
+    {
+      "id": "unary-finish-claim",
+      "claim": "C3",
+      "file": "unary_server.go",
+      "find": "\tc.finishing = true\n",
+      "replace": "",
+      "test": "go test -race -count=1 -run '^TestShutdownKeepsFirstUnaryStatus$' .",
+      "description": "finish 写状态前不占位，迟到的 abort 再写一条",
+      "timeout_seconds": 600
+    },
+    {
+      "id": "open-version-check",
+      "claim": "C4",
+      "file": "wire.go",
+      "find": "\t// Step 3: this package speaks exactly one version.\n\tif version != protocolVersion {\n",
+      "replace": "\t// Step 3: this package speaks exactly one version.\n\tif false {\n",
+      "test": "go test -count=1 -run '^TestValidateOpenFailures$' .",
+      "description": "帧形态接受不支持的协议版本",
+      "timeout_seconds": 600
+    },
+    {
+      "id": "unary-version-check",
+      "claim": "C4",
+      "file": "unary_server.go",
+      "find": "\tif version != protocolVersion {\n",
+      "replace": "\tif false {\n",
+      "test": "go test -count=1 -run '^TestUnaryRejectsInvalidRequests$' .",
+      "description": "单消息形态接受不支持的协议版本",
+      "timeout_seconds": 600
+    },
+    {
+      "id": "state-queue-not-dequeued",
+      "claim": "C25",
+      "file": "flow.go",
+      "find": "\tf.bytes -= len(message.raw)\n\tf.dequeue()\n",
+      "replace": "\tf.bytes -= len(message.raw)\n",
+      "test": "go test -race -count=1 -run '^TestServerInvariantsWhenDrainingRequests$' .",
+      "description": "任一侧出队不记账（锚在 recvFlow.popLocked 方法体），received-dequeued 与队列长度永久分叉；服务端排空用例覆盖",
+      "timeout_seconds": 600
+    },
+    {
+      "id": "state-peer-cancel-not-aborted",
+      "claim": "C25",
+      "file": "server_stream.go",
+      "find": "\tif !s.finished && s.terminating == nil && !s.endSent {\n\t\ts.terminating = context.Canceled\n\t\ts.aborted = true\n\t\ts.cancel()\n",
+      "replace": "\tif !s.finished && s.terminating == nil && !s.endSent {\n\t\ts.terminating = context.Canceled\n\t\ts.cancel()\n",
+      "test": "go test -race -count=1 -run '^TestServerInvariantsAcrossTerminationPaths$' .",
+      "description": "对端取消不记 aborted，finalize 会给已经离开的对端补发 end 帧",
+      "timeout_seconds": 600
+    }
+  ],
+  "mutation_policy": {
+    "max_escape_rate": 0,
+    "min_valid_mutants": 8
+  },
+  "claims": [
+    {
+      "id": "N1",
+      "statement": "三个真实 nats-server 进程在同一主机上组成 routes 收敛的集群，64 订阅上限生效，5000 次跨节点一元调用全部完成。",
+      "tests": [
+        "TestClusterEndpoints",
+        "TestClusterPoolCrossNodeUnary",
+        "TestClusterPoolLowSubscriptionLimit",
+        "TestClusterPoolFootprintAcrossNodes"
+      ],
+      "note": "门禁在失败时会打印每个节点的 routes 与 max_subscriptions；只证明单机三进程，不证明跨主机 WAN。"
+    },
+    {
+      "id": "N2",
+      "statement": "四个终止用例在 GOMAXPROCS=1 与 2、随机测试顺序下各重复 10 次，共 80 次执行全部通过。",
+      "tests": [
+        "TestTerminationMatrix",
+        "TestShutdownKeepsPeerCanceledOutcome",
+        "TestShutdownKeepsEstablishedStreamReason",
+        "TestShutdownKeepsFirstUnaryStatus"
+      ],
+      "note": "重复降低偶然性，但不是对所有交错的穷举；门禁会核对实际执行次数，跳过的用例不能冒充通过。"
+    },
+    {
+      "id": "N3",
+      "statement": "三个 fuzz target 在限定时间内持续执行，未出现 panic、崩溃或 OOM。",
+      "tests": ["FuzzParseFrame", "FuzzDecodeEndStream", "FuzzProtocolValidation"],
+      "note": "fuzz 是采样而不是全输入证明；崩溃会在仓库写出 reproducer 并使门禁失败。"
+    },
+    {
+      "id": "N4",
+      "statement": "在同一 Go 工具链下，从两个独立工作树副本（不同路径）构建的测试二进制与示例服务器逐字节一致。",
+      "tests": ["go test -c -trimpath -buildvcs=false", "go build -trimpath -buildvcs=false"],
+      "note": "副本由 git ls-files 复制跟踪文件，覆盖工作区实际字节（含未提交改动）；只证明本机工具链下的路径无关性，不证明跨工具链或第三方独立复现。"
+    },
+    {
+      "id": "N5",
+      "statement": "在 100ms±20ms 延迟、1% 丢包的私有网络命名空间内，三节点集群收敛、端点可达，服务可达后的 200 并发与 512 路在飞调用全部完成，且订阅足迹保持常数。",
+      "tests": [
+        "TestClusterEndpoints",
+        "TestClusterPoolLowSubscriptionLimit",
+        "TestClusterPoolFootprintAcrossNodes"
+      ],
+      "note": "用例先在 10s 预算内重试一次就绪调用，等新 subject 的跨 route 兴趣传播完成，再发起不做重试的并发突发；因此红色只可能来自突发本身，而不是传播窗口。首个发布仍不保证成功：窗口内 nats-server 回 503（映射为 Unavailable，是否重试由调用方决定），已用原生 nats.go 在同样 netem 下复现（wait=0 时 1/20 次 503，等待 ≥20ms 后 0/20）。netem 是单机网络模拟，不是跨主机 WAN，也不是非对称分区；5000 次用例因时长被排除。"
+    },
+    {
+      "id": "C3",
+      "statement": "已建立的终止原因不被 Shutdown 覆盖；无论交错顺序，end 帧与一元状态各至多一条。",
+      "tests": [
+        "TestShutdownKeepsPeerCanceledOutcome",
+        "TestShutdownKeepsEstablishedStreamReason",
+        "TestShutdownKeepsFirstUnaryStatus",
+        "TestTerminationMatrix"
+      ],
+      "note": "与默认规格同名主张；本规格重复该门禁与四个变异，使夜间证据自身可判定。"
+    },
+    {
+      "id": "C4",
+      "statement": "缺失、不可解析或不支持的协议版本按文档错误码拒绝，帧与单消息形态不互相回退，且两种形态对同一信封 header 给出同一错误码与文案。",
+      "tests": [
+        "TestValidateOpenFailures",
+        "TestUnaryRejectsInvalidRequests",
+        "TestEnvelopeValidationMatchesBothForms",
+        "TestServerEarlyTermination",
+        "TestParseFrame"
+      ],
+      "note": "与默认规格同名主张；本规格重复该门禁与两个变异，使夜间证据自身可判定。"
+    },
+    {
+      "id": "C25",
+      "statement": "两端状态机在任意锁内快照上满足既定等式与蕴含（完整列表见默认规格与 docs/state-invariants.md）：本地终止清空队列、只有对端 end 保留队列；received−dequeued 等于队列长度；lastCredited ≤ dequeued ≤ received；cancelSent 只在已打开且已 ready 的流上；aborted 必有终止原因；在飞量不超窗口。",
+      "tests": [
+        "TestClientInvariantsAcrossTerminationPaths",
+        "TestClientInvariantsUnderConcurrentTermination",
+        "TestServerInvariantsAcrossTerminationPaths",
+        "TestServerInvariantsWhenDrainingRequests"
+      ],
+      "note": "与默认规格同名主张；夜间在 -race 下重复跑，只覆盖本机与用例驱动到的交错，不覆盖跨机器时序。"
+    }
+  ],
+  "limitations": [
+    "三节点集群与 netem 都跑在同一台主机上；跨主机 WAN、跨机房 route/leaf、非对称网络分区仍未验证。",
+    "netem 的 100ms 延迟与 1% 丢包是模拟参数，不代表任何真实部署的 RTT 分布或故障模式。",
+    "netem 规格断言的是服务可达之后的并发突发；挂载后的首个发布仍不保证成功，兴趣传播窗口内会得到 503。",
+    "fuzz 与重复执行都是采样，不是穷举；未覆盖的交错与输入仍可能存在缺陷。",
+    "可复现构建只比较同一工具链、同一路径无关标志下的产物，不构成第三方独立复现。",
+    "本规格不重复静态卫生（C1）、全量 -race（C2）与依赖漏洞扫描（C6）；发布验收必须同时通过 specs/connectnats-go.json。",
+    "没有 24 小时 soak、生产流量 dogfood 或独立组织复跑。",
+    "证据由本机工具链生成；manifest 与日志的 SHA-256 只能证明内容未漂移，不能替代签名或第三方审计。"
+  ]
+}
